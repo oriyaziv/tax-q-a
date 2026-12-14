@@ -1,0 +1,14 @@
+{
+  "topics": [
+    {"id": "income", "name": "הכנסות", "items": []},
+    {"id": "credit_points", "name": "נקודות זיכוי", "items": []},
+    {"id": "tax_credits", "name": "זיכויים ממס", "items": []},
+    {"id": "deductions", "name": "ניכויים", "items": []},
+    {"id": "exemptions", "name": "פטורים", "items": []},
+    {"id": "capital_gains", "name": "רווח הון", "items": []},
+    {"id": "land_tax", "name": "מס שבח", "items": []},
+    {"id": "foreign_income", "name": "הכנסות חוץ לארץ", "items": []},
+    {"id": "spreading", "name": "פריסות", "items": []},
+    {"id": "forms", "name": "טפסים ודוחות", "items": []}
+  ]
+}

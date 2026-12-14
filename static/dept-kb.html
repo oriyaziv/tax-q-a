@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מאגר ידע מחלקתי - מיסוי יחיד</title>
+  <style>
+    :root {
+      --primary: #1a3a6b;
+      --primary-light: #2a5298;
+      --accent: #c8a951;
+      --bg: #f4f6fa;
+      --card-bg: #ffffff;
+      --text: #1e2a3a;
+      --text-muted: #6b7a8d;
+      --border: #dde3ed;
+      --shadow: 0 2px 12px rgba(26,58,107,0.10);
+      --radius: 12px;
+      --success: #2d7a4e;
+      --danger: #c0392b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', 'Arial Hebrew', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      direction: rtl;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+    .header-brand { display: flex; align-items: center; gap: 10px; }
+    .header-logo {
+      width: 38px; height: 38px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .header-title { font-size: 1rem; font-weight: 700; line-height: 1.2; }
+    .header-subtitle { font-size: 0.72rem; opacity: 0.75; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .btn-hdr {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: white;
+      padding: 7px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      display: flex; align-items: center; gap: 5px;
+      transition: background 0.2s;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .btn-hdr:hover { background: rgba(255,255,255,0.25); }
+    .btn-hdr.admin-active { background: var(--accent); border-color: var(--accent); color: var(--primary); font-weight: 700; }
+    .btn-hdr.export { display: none; }
+    .btn-hdr.export.visible { display: flex; }
+
+    /* ─── SEARCH ─── */
+    .search-bar {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      flex-shrink: 0;
+    }
+    .search-wrap { max-width: 560px; position: relative; }
+    .search-input {
+      width: 100%;
+      padding: 9px 40px 9px 14px;
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      font-size: 0.92rem;
+      direction: rtl;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+      color: var(--text);
+    }
+    .search-input:focus { border-color: var(--primary-light); }
+    .search-icon {
+      position: absolute; right: 13px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted); font-size: 15px; pointer-events: none;
+    }
+
+    /* ─── LAYOUT ─── */
+    .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+    /* ─── SIDEBAR ─── */
+    .topics-sidebar {
+      width: 210px;
+      flex-shrink: 0;
+      background: white;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .sidebar-heading {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 14px 14px 6px;
+      letter-spacing: 0.5px;
+    }
+    .topic-item {
+      display: flex;
+      align-items: center;
+      padding: 9px 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+      font-size: 0.88rem;
+      border-right: 3px solid transparent;
+      gap: 6px;
+      position: relative;
+    }
+    .topic-item:hover { background: var(--bg); }
+    .topic-item.active {
+      background: #e8eff9;
+      border-right-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .topic-name { flex: 1; }
+    .topic-count {
+      background: var(--border);
+      color: var(--text-muted);
+      border-radius: 9px;
+      padding: 2px 6px;
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+    .topic-item.active .topic-count { background: var(--primary-light); color: white; }
+    .topic-admin-actions {
+      display: none;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .admin-mode .topic-item:hover .topic-admin-actions { display: flex; }
+    .btn-topic-action {
+      background: none; border: none; cursor: pointer;
+      padding: 2px 4px; border-radius: 4px; font-size: 12px;
+      color: var(--text-muted); transition: all 0.15s;
+    }
+    .btn-topic-action:hover { background: var(--border); }
+    .btn-topic-action.del:hover { background: #fde8e8; color: var(--danger); }
+    .sidebar-footer {
+      padding: 10px;
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+    }
+    .btn-add-topic {
+      display: none;
+      width: 100%;
+      padding: 8px;
+      background: none;
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.8rem;
+      text-align: center;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .admin-mode .btn-add-topic { display: block; }
+    .btn-add-topic:hover { border-color: var(--primary-light); color: var(--primary); background: var(--bg); }
+
+    /* ─── CONTENT ─── */
+    .content-area { flex: 1; overflow-y: auto; padding: 20px; }
+    .content-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .content-title { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+    .content-sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+    .btn-add-item {
+      display: none;
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      align-items: center; gap: 5px;
+      transition: background 0.2s;
+      font-family: inherit;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .admin-mode .btn-add-item { display: flex; }
+    .btn-add-item:hover { background: var(--primary-light); }
+
+    /* ─── Q&A CARDS ─── */
+    .qa-list { display: flex; flex-direction: column; gap: 8px; }
+    .qa-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .qa-card:hover { box-shadow: var(--shadow); border-color: #c8d4e8; }
+    .qa-question {
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+    }
+    .qa-question-text { font-weight: 600; font-size: 0.92rem; line-height: 1.5; flex: 1; }
+    .qa-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .qa-chevron { color: var(--text-muted); font-size: 13px; transition: transform 0.2s; }
+    .qa-card.open .qa-chevron { transform: rotate(180deg); }
+    .btn-qa-action {
+      display: none;
+      background: none; border: none; cursor: pointer;
+      padding: 3px 6px; border-radius: 5px; font-size: 13px;
+      color: var(--text-muted); transition: all 0.15s;
+    }
+    .admin-mode .btn-qa-action { display: inline-flex; }
+    .btn-qa-action:hover { background: var(--border); }
+    .btn-qa-action.del:hover { background: #fde8e8; color: var(--danger); }
+    .btn-qa-action.edit:hover { background: #e8eff9; color: var(--primary); }
+    .qa-answer {
+      display: none;
+      padding: 0 16px 14px;
+      border-top: 1px solid var(--border);
+      background: #fafbfd;
+    }
+    .qa-card.open .qa-answer { display: block; }
+    .qa-answer-text {
+      padding-top: 12px;
+      font-size: 0.88rem;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+    .search-topic-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--primary-light);
+      text-transform: uppercase;
+      padding: 0 2px;
+      margin-bottom: 3px;
+      cursor: pointer;
+    }
+    .search-topic-label:hover { text-decoration: underline; }
+
+    /* ─── EMPTY STATE ─── */
+    .empty-state { text-align: center; padding: 50px 20px; color: var(--text-muted); }
+    .empty-icon { font-size: 44px; margin-bottom: 14px; }
+    .empty-title { font-size: 1rem; font-weight: 600; margin-bottom: 6px; }
+    .empty-desc { font-size: 0.85rem; }
+
+    /* ─── MODALS ─── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; padding: 20px;
+    }
+    .modal {
+      background: white; border-radius: 14px;
+      padding: 24px; width: 100%; max-width: 480px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    .modal-title { font-size: 1.05rem; font-weight: 700; color: var(--primary); margin-bottom: 18px; }
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; }
+    .form-input, .form-textarea, .form-select {
+      width: 100%; padding: 9px 12px;
+      border: 2px solid var(--border); border-radius: 8px;
+      font-size: 0.88rem; direction: rtl; outline: none;
+      transition: border-color 0.2s; font-family: inherit;
+      color: var(--text); background: white;
+    }
+    .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--primary-light); }
+    .form-textarea { min-height: 110px; resize: vertical; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+    .btn-primary {
+      background: var(--primary); color: white; border: none;
+      padding: 9px 20px; border-radius: 8px; cursor: pointer;
+      font-size: 0.88rem; font-family: inherit; font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-secondary {
+      background: white; color: var(--text);
+      border: 2px solid var(--border);
+      padding: 9px 18px; border-radius: 8px; cursor: pointer;
+      font-size: 0.88rem; font-family: inherit; transition: all 0.2s;
+    }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-danger {
+      background: var(--danger); color: white; border: none;
+      padding: 9px 18px; border-radius: 8px; cursor: pointer;
+      font-size: 0.88rem; font-family: inherit;
+    }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary); color: white;
+      padding: 11px 22px; border-radius: 22px;
+      font-size: 0.88rem; box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+      z-index: 2000; opacity: 0; transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    .toast.error { background: var(--danger); }
+    .toast.success { background: var(--success); }
+
+    /* ─── MOBILE ─── */
+    @media (max-width: 680px) {
+      .main-layout { flex-direction: column; overflow: visible; }
+      .topics-sidebar {
+        width: 100%; flex-direction: row; flex-wrap: wrap;
+        gap: 6px; padding: 10px; border-left: none;
+        border-bottom: 1px solid var(--border); overflow-y: visible;
+      }
+      .sidebar-heading { display: none; }
+      .sidebar-footer { display: none; }
+      .topic-item {
+        padding: 5px 10px; border: 1px solid var(--border);
+        border-radius: 18px; border-right: 1px solid var(--border);
+      }
+      .topic-item.active { background: var(--primary); color: white; border-color: var(--primary); }
+      .topic-item.active .topic-count { background: rgba(255,255,255,0.3); color: white; }
+      .topic-admin-actions { display: none !important; }
+      .content-area { overflow-y: visible; }
+      .header-title { font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <div class="header-logo">📋</div>
+    <div>
+      <div class="header-title">מאגר ידע מחלקתי</div>
+      <div class="header-subtitle">מיסוי יחיד</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <a href="/" class="btn-hdr">← ראשי</a>
+    <button class="btn-hdr export" id="exportBtn" onclick="exportData()">⬇ ייצוא JSON</button>
+    <button class="btn-hdr" id="adminBtn" onclick="toggleAdmin()">🔒 <span id="adminBtnLabel">כניסת מנהל</span></button>
+  </div>
+</header>
+
+<div class="search-bar">
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" class="search-input" id="searchInput"
+           placeholder="חפש בכל הנושאים..."
+           oninput="onSearch(this.value)">
+  </div>
+</div>
+
+<div class="main-layout" id="mainLayout">
+  <aside class="topics-sidebar" id="sidebar">
+    <div class="sidebar-heading">נושאים</div>
+    <div id="topicsList"></div>
+    <div class="sidebar-footer">
+      <button class="btn-add-topic" onclick="openTopicModal(null)">+ הוסף נושא</button>
+    </div>
+  </aside>
+  <main class="content-area">
+    <div id="contentInner"></div>
+  </main>
+</div>
+
+<!-- Admin login modal -->
+<div class="modal-overlay" id="loginModal" style="display:none" onclick="if(event.target===this)closeModal('loginModal')">
+  <div class="modal">
+    <div class="modal-title">🔒 כניסת מנהל</div>
+    <div class="form-group">
+      <label class="form-label">מפתח ניהול</label>
+      <input type="password" class="form-input" id="loginKey" placeholder="הזן מפתח...">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('loginModal')">ביטול</button>
+      <button class="btn-primary" onclick="doLogin()">כניסה</button>
+    </div>
+  </div>
+</div>
+
+<!-- Item modal (add / edit) -->
+<div class="modal-overlay" id="itemModal" style="display:none" onclick="if(event.target===this)closeModal('itemModal')">
+  <div class="modal">
+    <div class="modal-title" id="itemModalTitle">הוספת שאלה ותשובה</div>
+    <div class="form-group">
+      <label class="form-label">נושא</label>
+      <select class="form-select" id="itemTopic"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">שאלה</label>
+      <input type="text" class="form-input" id="itemQ" placeholder="מה השאלה?">
+    </div>
+    <div class="form-group">
+      <label class="form-label">תשובה</label>
+      <textarea class="form-textarea" id="itemA" placeholder="מה התשובה?"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('itemModal')">ביטול</button>
+      <button class="btn-primary" onclick="saveItem()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Topic modal (add / rename) -->
+<div class="modal-overlay" id="topicModal" style="display:none" onclick="if(event.target===this)closeModal('topicModal')">
+  <div class="modal">
+    <div class="modal-title" id="topicModalTitle">הוספת נושא חדש</div>
+    <div class="form-group">
+      <label class="form-label">שם הנושא</label>
+      <input type="text" class="form-input" id="topicNameInput" placeholder="לדוגמה: הכנסות שכירות">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('topicModal')">ביטול</button>
+      <button class="btn-primary" onclick="saveTopic()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm delete -->
+<div class="modal-overlay" id="confirmModal" style="display:none">
+  <div class="modal">
+    <div class="modal-title" id="confirmTitle">אישור מחיקה</div>
+    <p style="color:var(--text-muted);margin-bottom:18px" id="confirmMsg">פעולה זו אינה הפיכה. האם להמשיך?</p>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('confirmModal')">ביטול</button>
+      <button class="btn-danger" id="confirmOkBtn">מחק</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ─── STATE ─── */
+  let topics = [];
+  let selectedId = null;
+  let query = '';
+  let isAdmin = false;
+  let adminKey = localStorage.getItem('deptAdminKey') || '';
+  let editingItemId = null;
+  let editingTopicId = null;
+
+  /* ─── INIT ─── */
+  async function init() {
+    await loadData();
+    if (adminKey) await checkAdmin();
+    if (topics.length) selectedId = topics[0].id;
+    render();
+  }
+
+  async function loadData() {
+    try {
+      const r = await fetch('/api/dept-kb');
+      const d = await r.json();
+      topics = d.topics || [];
+    } catch(e) { toast('שגיאה בטעינת הנתונים', 'error'); }
+  }
+
+  async function checkAdmin() {
+    try {
+      const r = await fetch('/api/dept-kb/check-admin', { headers: { 'X-Admin-Key': adminKey } });
+      isAdmin = r.ok;
+    } catch { isAdmin = false; }
+    applyAdminMode();
+  }
+
+  function applyAdminMode() {
+    const body = document.getElementById('mainLayout').parentElement;
+    document.body.classList.toggle('admin-mode', isAdmin);
+    const btn = document.getElementById('adminBtn');
+    const lbl = document.getElementById('adminBtnLabel');
+    const exp = document.getElementById('exportBtn');
+    if (isAdmin) {
+      btn.classList.add('admin-active');
+      lbl.textContent = 'מנהל פעיל ✓';
+      exp.classList.add('visible');
+    } else {
+      btn.classList.remove('admin-active');
+      lbl.textContent = 'כניסת מנהל';
+      exp.classList.remove('visible');
+    }
+  }
+
+  /* ─── RENDER ─── */
+  function render() { renderSidebar(); renderContent(); }
+
+  function renderSidebar() {
+    const list = document.getElementById('topicsList');
+    list.innerHTML = '';
+    topics.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 'topic-item' + (t.id === selectedId ? ' active' : '');
+      div.innerHTML = `
+        <span class="topic-name">${esc(t.name)}</span>
+        <span class="topic-count">${(t.items||[]).length}</span>
+        <span class="topic-admin-actions">
+          <button class="btn-topic-action" onclick="event.stopPropagation();openTopicModal('${t.id}')" title="שינוי שם">✏️</button>
+          <button class="btn-topic-action del" onclick="event.stopPropagation();confirmDeleteTopic('${t.id}')" title="מחיקה">🗑</button>
+        </span>`;
+      div.addEventListener('click', () => { selectedId = t.id; query = ''; document.getElementById('searchInput').value = ''; render(); });
+      list.appendChild(div);
+    });
+  }
+
+  function renderContent() {
+    const c = document.getElementById('contentInner');
+    if (query) { renderSearch(c); return; }
+    if (!selectedId) { c.innerHTML = emptyState('📋', 'בחר נושא מהתפריט', ''); return; }
+    const topic = topics.find(t => t.id === selectedId);
+    if (!topic) return;
+    const items = topic.items || [];
+    c.innerHTML = `
+      <div class="content-header">
+        <div>
+          <div class="content-title">${esc(topic.name)}</div>
+          <div class="content-sub">${items.length} שאלות ותשובות</div>
+        </div>
+        <button class="btn-add-item" onclick="openItemModal('${topic.id}', null)">+ הוסף שאלה</button>
+      </div>
+      <div class="qa-list">
+        ${items.length ? items.map(qaCard).join('') : emptyState('📝', 'אין שאלות עדיין', isAdmin ? 'לחץ "+ הוסף שאלה" כדי להתחיל' : 'הנושא עדיין ריק')}
+      </div>`;
+  }
+
+  function renderSearch(c) {
+    const q = query.toLowerCase();
+    const results = [];
+    topics.forEach(t => (t.items||[]).forEach(i => {
+      if (i.q.toLowerCase().includes(q) || i.a.toLowerCase().includes(q))
+        results.push({ ...i, topicName: t.name, topicId: t.id });
+    }));
+    c.innerHTML = `
+      <div class="content-header">
+        <div>
+          <div class="content-title">תוצאות חיפוש</div>
+          <div class="content-sub">${results.length} תוצאות עבור "${esc(query)}"</div>
+        </div>
+      </div>
+      <div class="qa-list">
+        ${results.length ? results.map(i => `
+          <div>
+            <div class="search-topic-label" onclick="goTopic('${i.topicId}')">📁 ${esc(i.topicName)}</div>
+            ${qaCard(i)}
+          </div>`).join('') : emptyState('🔍', 'לא נמצאו תוצאות', '')}
+      </div>`;
+  }
+
+  function qaCard(item) {
+    return `
+      <div class="qa-card" id="card-${item.id}">
+        <div class="qa-question" onclick="toggleCard('${item.id}')">
+          <span class="qa-question-text">${esc(item.q)}</span>
+          <span class="qa-right">
+            <button class="btn-qa-action edit" onclick="event.stopPropagation();openItemModal(null,'${item.id}')" title="עריכה">✏️</button>
+            <button class="btn-qa-action del" onclick="event.stopPropagation();confirmDeleteItem('${item.id}')" title="מחיקה">🗑</button>
+            <span class="qa-chevron">▾</span>
+          </span>
+        </div>
+        <div class="qa-answer">
+          <div class="qa-answer-text">${esc(item.a)}</div>
+        </div>
+      </div>`;
+  }
+
+  function emptyState(icon, title, desc) {
+    return `<div class="empty-state"><div class="empty-icon">${icon}</div><div class="empty-title">${title}</div><div class="empty-desc">${desc}</div></div>`;
+  }
+
+  function toggleCard(id) { document.getElementById('card-' + id)?.classList.toggle('open'); }
+  function goTopic(id) { selectedId = id; query = ''; document.getElementById('searchInput').value = ''; render(); }
+  function onSearch(v) {
+    query = v.trim();
+    if (!query && topics.length) selectedId = topics[0].id;
+    render();
+  }
+
+  /* ─── ADMIN ─── */
+  function toggleAdmin() {
+    if (isAdmin) {
+      isAdmin = false; adminKey = '';
+      localStorage.removeItem('deptAdminKey');
+      applyAdminMode(); render(); toast('יצאת ממצב ניהול');
+    } else {
+      document.getElementById('loginKey').value = '';
+      document.getElementById('loginModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('loginKey').focus(), 80);
+    }
+  }
+
+  async function doLogin() {
+    const key = document.getElementById('loginKey').value.trim();
+    if (!key) return;
+    const r = await fetch('/api/dept-kb/check-admin', { headers: { 'X-Admin-Key': key } });
+    if (r.ok) {
+      adminKey = key; isAdmin = true;
+      localStorage.setItem('deptAdminKey', key);
+      closeModal('loginModal');
+      applyAdminMode(); render();
+      toast('כניסת מנהל בוצעה ✓', 'success');
+    } else {
+      toast('מפתח שגוי', 'error');
+    }
+  }
+
+  /* ─── ITEM CRUD ─── */
+  function openItemModal(topicId, itemId) {
+    editingItemId = itemId;
+    document.getElementById('itemModalTitle').textContent = itemId ? 'עריכת שאלה ותשובה' : 'הוספת שאלה ותשובה';
+    // Populate topic select
+    const sel = document.getElementById('itemTopic');
+    const curTopic = topicId || (itemId ? findItemTopic(itemId) : selectedId);
+    sel.innerHTML = topics.map(t => `<option value="${t.id}"${t.id === curTopic ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+    // Prefill if editing
+    if (itemId) {
+      const item = findItem(itemId);
+      document.getElementById('itemQ').value = item?.q || '';
+      document.getElementById('itemA').value = item?.a || '';
+    } else {
+      document.getElementById('itemQ').value = '';
+      document.getElementById('itemA').value = '';
+    }
+    document.getElementById('itemModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('itemQ').focus(), 80);
+  }
+
+  async function saveItem() {
+    const topicId = document.getElementById('itemTopic').value;
+    const q = document.getElementById('itemQ').value.trim();
+    const a = document.getElementById('itemA').value.trim();
+    if (!q || !a) { toast('יש למלא שאלה ותשובה', 'error'); return; }
+    const url = editingItemId ? `/api/dept-kb/item/${editingItemId}` : '/api/dept-kb/item';
+    const r = await fetch(url, {
+      method: editingItemId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+      body: JSON.stringify({ topic_id: topicId, q, a })
+    });
+    if (r.ok) {
+      closeModal('itemModal');
+      await loadData(); render();
+      toast(editingItemId ? 'עודכן בהצלחה ✓' : 'נוסף בהצלחה ✓', 'success');
+    } else {
+      const e = await r.json().catch(() => ({}));
+      toast(e.detail || 'שגיאה בשמירה', 'error');
+    }
+  }
+
+  function confirmDeleteItem(id) {
+    document.getElementById('confirmTitle').textContent = 'מחיקת שאלה';
+    document.getElementById('confirmMsg').textContent = 'האם למחוק את השאלה? פעולה זו אינה הפיכה.';
+    document.getElementById('confirmModal').style.display = 'flex';
+    document.getElementById('confirmOkBtn').onclick = async () => {
+      const r = await fetch(`/api/dept-kb/item/${id}`, { method: 'DELETE', headers: { 'X-Admin-Key': adminKey } });
+      closeModal('confirmModal');
+      if (r.ok) { await loadData(); render(); toast('נמחק', 'success'); }
+      else toast('שגיאה במחיקה', 'error');
+    };
+  }
+
+  /* ─── TOPIC CRUD ─── */
+  function openTopicModal(topicId) {
+    editingTopicId = topicId;
+    document.getElementById('topicModalTitle').textContent = topicId ? 'שינוי שם נושא' : 'הוספת נושא חדש';
+    const existing = topicId ? topics.find(t => t.id === topicId) : null;
+    document.getElementById('topicNameInput').value = existing?.name || '';
+    document.getElementById('topicModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('topicNameInput').focus(), 80);
+  }
+
+  async function saveTopic() {
+    const name = document.getElementById('topicNameInput').value.trim();
+    if (!name) { toast('יש להזין שם', 'error'); return; }
+    const url = editingTopicId ? `/api/dept-kb/topic/${editingTopicId}` : '/api/dept-kb/topic';
+    const r = await fetch(url, {
+      method: editingTopicId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+      body: JSON.stringify({ name })
+    });
+    if (r.ok) {
+      closeModal('topicModal');
+      await loadData(); render();
+      toast(editingTopicId ? 'נושא עודכן ✓' : 'נושא נוסף ✓', 'success');
+    } else {
+      const e = await r.json().catch(() => ({}));
+      toast(e.detail || 'שגיאה', 'error');
+    }
+  }
+
+  function confirmDeleteTopic(id) {
+    document.getElementById('confirmTitle').textContent = 'מחיקת נושא';
+    document.getElementById('confirmMsg').textContent = 'ניתן למחוק נושא רק אם אין בו שאלות.';
+    document.getElementById('confirmModal').style.display = 'flex';
+    document.getElementById('confirmOkBtn').onclick = async () => {
+      const r = await fetch(`/api/dept-kb/topic/${id}`, { method: 'DELETE', headers: { 'X-Admin-Key': adminKey } });
+      closeModal('confirmModal');
+      if (r.ok) {
+        if (selectedId === id) selectedId = topics.find(t => t.id !== id)?.id || null;
+        await loadData(); render(); toast('נושא נמחק', 'success');
+      } else {
+        const e = await r.json().catch(() => ({}));
+        toast(e.detail || 'שגיאה במחיקה', 'error');
+      }
+    };
+  }
+
+  /* ─── EXPORT ─── */
+  async function exportData() {
+    const r = await fetch('/api/dept-kb/export', { headers: { 'X-Admin-Key': adminKey } });
+    if (!r.ok) { toast('שגיאה בייצוא', 'error'); return; }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'dept_kb.json'; a.click();
+    URL.revokeObjectURL(url);
+    toast('קובץ הורד בהצלחה ✓', 'success');
+  }
+
+  /* ─── HELPERS ─── */
+  function findItem(id) {
+    for (const t of topics) { const f = (t.items||[]).find(i => i.id === id); if (f) return f; }
+    return null;
+  }
+  function findItemTopic(id) {
+    for (const t of topics) { if ((t.items||[]).find(i => i.id === id)) return t.id; }
+    return selectedId;
+  }
+  function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  let _tt;
+  function toast(msg, type='') {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.className = 'toast' + (type ? ' '+type : '') + ' show';
+    clearTimeout(_tt);
+    _tt = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  /* ─── KEYBOARD ─── */
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.getElementById('loginModal').style.display === 'flex') doLogin();
+    if (e.key === 'Enter' && document.getElementById('topicModal').style.display === 'flex') saveTopic();
+    if (e.key === 'Escape') {
+      ['loginModal','itemModal','topicModal','confirmModal'].forEach(closeModal);
+    }
+  });
+
+  init();
+</script>
+</body>
+</html>

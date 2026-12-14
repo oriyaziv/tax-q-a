@@ -7,6 +7,7 @@ import os
 import json
 import re
 import sqlite3
+import uuid
 from datetime import datetime
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -26,6 +27,7 @@ import app.rag as rag
 
 DB_PATH = Path(__file__).parent.parent / "data" / "chat_history.db"
 STATIC_PATH = Path(__file__).parent.parent / "static"
+DEPT_KB_ADMIN_KEY = os.environ.get("DEPT_KB_ADMIN_KEY", "taxadmin")
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
@@ -56,8 +58,77 @@ def init_db():
             uploaded_at TEXT NOT NULL
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS dept_kb_topics (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            display_order INTEGER DEFAULT 0
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS dept_kb_items (
+            id TEXT PRIMARY KEY,
+            topic_id TEXT NOT NULL,
+            question TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            display_order INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+    """)
     conn.commit()
     conn.close()
+
+
+def seed_dept_kb():
+    seed_path = Path(__file__).parent.parent / "data" / "dept_kb.json"
+    if not seed_path.exists():
+        return
+    conn = sqlite3.connect(DB_PATH)
+    count = conn.execute("SELECT COUNT(*) FROM dept_kb_topics").fetchone()[0]
+    if count > 0:
+        conn.close()
+        return
+    with open(seed_path, encoding="utf-8") as f:
+        data = json.load(f)
+    now = datetime.now().isoformat()
+    for i, topic in enumerate(data.get("topics", [])):
+        conn.execute(
+            "INSERT OR IGNORE INTO dept_kb_topics (id, name, display_order) VALUES (?, ?, ?)",
+            (topic["id"], topic["name"], i)
+        )
+        for j, item in enumerate(topic.get("items", [])):
+            conn.execute(
+                "INSERT OR IGNORE INTO dept_kb_items (id, topic_id, question, answer, display_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (item["id"], topic["id"], item["q"], item["a"], j, now, now)
+            )
+    conn.commit()
+    conn.close()
+
+
+def get_dept_kb_data() -> list:
+    conn = sqlite3.connect(DB_PATH)
+    topics = conn.execute(
+        "SELECT id, name FROM dept_kb_topics ORDER BY display_order, rowid"
+    ).fetchall()
+    result = []
+    for tid, tname in topics:
+        rows = conn.execute(
+            "SELECT id, question, answer FROM dept_kb_items WHERE topic_id=? ORDER BY display_order, rowid",
+            (tid,)
+        ).fetchall()
+        result.append({
+            "id": tid,
+            "name": tname,
+            "items": [{"id": r[0], "q": r[1], "a": r[2]} for r in rows]
+        })
+    conn.close()
+    return result
+
+
+def require_admin(request):
+    if request.headers.get("X-Admin-Key", "") != DEPT_KB_ADMIN_KEY:
+        raise HTTPException(status_code=403, detail="גישה נדחתה")
 
 
 def save_to_history(question: str, answer: str, sources: list):
@@ -164,6 +235,7 @@ def chunk_text(text: str, source: str) -> list[dict]:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    seed_dept_kb()
     try:
         rag.init()
         load_uploaded_chunks_from_db()
@@ -180,6 +252,16 @@ app.mount("/static", StaticFiles(directory=str(STATIC_PATH)), name="static")
 
 class QuestionRequest(BaseModel):
     question: str
+
+
+class DeptKbItemReq(BaseModel):
+    topic_id: str
+    q: str
+    a: str
+
+
+class DeptKbTopicReq(BaseModel):
+    name: str
 
 
 # ─── FORM 106 ANALYSIS ───
@@ -255,6 +337,124 @@ async def tax867_calculator():
 @app.get("/form106", response_class=HTMLResponse)
 async def form106_page():
     return (STATIC_PATH / "form106.html").read_text(encoding="utf-8")
+
+
+@app.get("/dept-kb", response_class=HTMLResponse)
+async def dept_kb_page():
+    return (STATIC_PATH / "dept-kb.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/dept-kb")
+async def api_get_dept_kb():
+    return {"topics": get_dept_kb_data()}
+
+
+@app.get("/api/dept-kb/check-admin")
+async def api_check_admin(request: Request):
+    require_admin(request)
+    return {"ok": True}
+
+
+@app.get("/api/dept-kb/export")
+async def api_export_dept_kb(request: Request):
+    require_admin(request)
+    data = {"topics": get_dept_kb_data()}
+    return JSONResponse(
+        content=data,
+        headers={"Content-Disposition": "attachment; filename=dept_kb.json"}
+    )
+
+
+@app.post("/api/dept-kb/item")
+async def api_add_dept_kb_item(req: DeptKbItemReq, request: Request):
+    require_admin(request)
+    conn = sqlite3.connect(DB_PATH)
+    if not conn.execute("SELECT 1 FROM dept_kb_topics WHERE id=?", (req.topic_id,)).fetchone():
+        conn.close()
+        raise HTTPException(status_code=404, detail="נושא לא נמצא")
+    max_ord = conn.execute(
+        "SELECT COALESCE(MAX(display_order),-1) FROM dept_kb_items WHERE topic_id=?", (req.topic_id,)
+    ).fetchone()[0]
+    item_id = str(uuid.uuid4())
+    now = datetime.now().isoformat()
+    conn.execute(
+        "INSERT INTO dept_kb_items (id, topic_id, question, answer, display_order, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+        (item_id, req.topic_id, req.q, req.a, max_ord + 1, now, now)
+    )
+    conn.commit()
+    conn.close()
+    return {"id": item_id}
+
+
+@app.put("/api/dept-kb/item/{item_id}")
+async def api_update_dept_kb_item(item_id: str, req: DeptKbItemReq, request: Request):
+    require_admin(request)
+    now = datetime.now().isoformat()
+    conn = sqlite3.connect(DB_PATH)
+    res = conn.execute(
+        "UPDATE dept_kb_items SET topic_id=?, question=?, answer=?, updated_at=? WHERE id=?",
+        (req.topic_id, req.q, req.a, now, item_id)
+    )
+    conn.commit()
+    conn.close()
+    if res.rowcount == 0:
+        raise HTTPException(status_code=404, detail="פריט לא נמצא")
+    return {"ok": True}
+
+
+@app.delete("/api/dept-kb/item/{item_id}")
+async def api_delete_dept_kb_item(item_id: str, request: Request):
+    require_admin(request)
+    conn = sqlite3.connect(DB_PATH)
+    res = conn.execute("DELETE FROM dept_kb_items WHERE id=?", (item_id,))
+    conn.commit()
+    conn.close()
+    if res.rowcount == 0:
+        raise HTTPException(status_code=404, detail="פריט לא נמצא")
+    return {"ok": True}
+
+
+@app.post("/api/dept-kb/topic")
+async def api_add_dept_kb_topic(req: DeptKbTopicReq, request: Request):
+    require_admin(request)
+    conn = sqlite3.connect(DB_PATH)
+    max_ord = conn.execute("SELECT COALESCE(MAX(display_order),-1) FROM dept_kb_topics").fetchone()[0]
+    topic_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO dept_kb_topics (id, name, display_order) VALUES (?,?,?)",
+        (topic_id, req.name, max_ord + 1)
+    )
+    conn.commit()
+    conn.close()
+    return {"id": topic_id}
+
+
+@app.put("/api/dept-kb/topic/{topic_id}")
+async def api_update_dept_kb_topic(topic_id: str, req: DeptKbTopicReq, request: Request):
+    require_admin(request)
+    conn = sqlite3.connect(DB_PATH)
+    res = conn.execute("UPDATE dept_kb_topics SET name=? WHERE id=?", (req.name, topic_id))
+    conn.commit()
+    conn.close()
+    if res.rowcount == 0:
+        raise HTTPException(status_code=404, detail="נושא לא נמצא")
+    return {"ok": True}
+
+
+@app.delete("/api/dept-kb/topic/{topic_id}")
+async def api_delete_dept_kb_topic(topic_id: str, request: Request):
+    require_admin(request)
+    conn = sqlite3.connect(DB_PATH)
+    items = conn.execute("SELECT COUNT(*) FROM dept_kb_items WHERE topic_id=?", (topic_id,)).fetchone()[0]
+    if items > 0:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"לא ניתן למחוק נושא עם {items} שאלות. מחק קודם את השאלות.")
+    res = conn.execute("DELETE FROM dept_kb_topics WHERE id=?", (topic_id,))
+    conn.commit()
+    conn.close()
+    if res.rowcount == 0:
+        raise HTTPException(status_code=404, detail="נושא לא נמצא")
+    return {"ok": True}
 
 
 @app.post("/api/ask")

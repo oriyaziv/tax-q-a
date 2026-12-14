@@ -84,22 +84,23 @@ def seed_dept_kb():
     seed_path = Path(__file__).parent.parent / "data" / "dept_kb.json"
     if not seed_path.exists():
         return
-    conn = sqlite3.connect(DB_PATH)
-    count = conn.execute("SELECT COUNT(*) FROM dept_kb_topics").fetchone()[0]
-    if count > 0:
-        conn.close()
-        return
     with open(seed_path, encoding="utf-8") as f:
         data = json.load(f)
+    conn = sqlite3.connect(DB_PATH)
     now = datetime.now().isoformat()
     for i, topic in enumerate(data.get("topics", [])):
         conn.execute(
-            "INSERT OR IGNORE INTO dept_kb_topics (id, name, display_order) VALUES (?, ?, ?)",
+            "INSERT OR REPLACE INTO dept_kb_topics (id, name, display_order) VALUES (?, ?, ?)",
             (topic["id"], topic["name"], i)
         )
         for j, item in enumerate(topic.get("items", [])):
             conn.execute(
-                "INSERT OR IGNORE INTO dept_kb_items (id, topic_id, question, answer, display_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                """INSERT INTO dept_kb_items (id, topic_id, question, answer, display_order, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     topic_id=excluded.topic_id, question=excluded.question,
+                     answer=excluded.answer, display_order=excluded.display_order,
+                     updated_at=excluded.updated_at""",
                 (item["id"], topic["id"], item["q"], item["a"], j, now, now)
             )
     conn.commit()
